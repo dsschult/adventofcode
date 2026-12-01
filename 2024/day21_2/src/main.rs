@@ -198,8 +198,8 @@ impl Codes {
         }
     }
 
-    fn get_keys_for_code(&self, code: &String) -> String {
-        let mut min_solution: Option<String> = None;
+    fn get_keys_for_code(&self, code: &str) -> usize {
+        let mut min_solution: Option<usize> = None;
         let max_keypad = self.keypads.len() - 1;
         let mut memoize_keypads = HashMap::new();
         let mut find_moves_memoized = |keypad_index: usize, start: char, end: char| -> Vec<String> {
@@ -217,33 +217,66 @@ impl Codes {
             }
         };
 
-        let mut code2 = code.clone();
-        let code3 = code2.split_off(1);
-        let last_char = code2.chars().next().unwrap();
-        // (keypad index, code str, last_char, result string)
+        // (keypad index, code str [last, remain], keypad level string, next level string, final len)
         let mut queue = Vec::new();
+        let last_char = code.chars().next().unwrap();
         for ret in find_moves_memoized(0, 'A', last_char).into_iter() {
-            queue.push((0, code3.clone(), last_char, ret));
+            queue.push((1, code, ret, String::new(), 0));
         }
 
         while !queue.is_empty() {
-            let (keypad_index, code_str, last_char, cur_str) = queue.pop().unwrap();
+            let (keypad_index, code_str, cur_str, next_level_str, len) = queue.pop().unwrap();
 
             match min_solution {
-                Some(ref s) if s.len() <= cur_str.len() => {
+                Some(ref s) if s <= len => {
                     continue;
                 },
                 _ => {},
             }
 
-            match code_str.is_empty() {
+            match cur_str {
+                Some(cs) => {
+                    let last_char = 
+                    match keypad_level == max_keypad {
+                        true => {
+                            // last keypad
+                        },
+                        false => {
+                            for ret in find_moves_memoized(keypad_index, 'A', last_char).into_iter() {
+                                queue.push((keypad_index+1, code_str, ret));
+                            }
+                        }
+                    }
+                        
+                    // process cur_str to next keyboard level
+                    
+                },
+                None => {
+                    match code_str.len() > 1 {
+                        true => {
+                            // finished with the code
+                            println!("solution len {}", len);
+                            min_solution = Some(len);
+                            continue;
+                        },
+                        false => {
+                            // take next letter from code_str
+                            let mut iter = code_str.chars();
+                            let last_char = iter.next().unwrap();
+                            let next_char = iter.next().unwrap();
+                            for ret in find_moves_memoized(0, last_char, next_char).into_iter() {
+                                queue.push((1, code_str[1..], Some(ret), String::new(), len));
+                            }
+                        }
+                    };
+                }
+            }
+        }
+        min_solution.unwrap()
+
                 true => {
                     match keypad_index == max_keypad {
                         true => {
-                            println!("solution len {}", cur_str.len());
-                            //println!("  str: {}", cur_str);
-                            min_solution = Some(cur_str);
-                            continue;
                         },
                         false => {
                             let new_keypad_index = keypad_index + 1;
@@ -279,11 +312,11 @@ impl Codes {
     fn calc_complexity(&self) -> usize {
         let mut ret = 0;
         for code in self.data.iter() {
-            let keys = self.get_keys_for_code(&code);
+            let keylen = self.get_keys_for_code(&code);
             let numeric = get_numeric(code);
-            println!("code {} keys {}", code, keys);
-            println!("keylen {} numeric {}", keys.len(), numeric);
-            ret += keys.len() * numeric;
+            println!("code {}", code);
+            println!("keylen {} numeric {}", keylen, numeric);
+            ret += keylen * numeric;
         }
         ret
     }
